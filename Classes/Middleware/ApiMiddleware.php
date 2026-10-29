@@ -299,6 +299,8 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
      */
     protected function initializeTSFE(ServerRequestInterface $request): void
     {
+        $typo3Version = (new Typo3Version())->getMajorVersion();
+
         /** @var Site $site */
         $site = $request->getAttribute('site');
 
@@ -310,9 +312,17 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
         $language = $site->getDefaultLanguage();
         if (!empty($locale)) {
             foreach ($site->getAllLanguages() as $siteLanguage) {
-                if ($siteLanguage->getTwoLetterIsoCode() === $locale) {
-                    $language = $siteLanguage;
-                    break;
+                if ($typo3Version >= 12) {
+                    if ($siteLanguage->getLocale()->getLanguageCode() === $locale) {
+                        $language = $siteLanguage;
+                        break;
+                    }
+                } else {
+                    // deprecated branch for TYPO3 v11
+                    if ($siteLanguage->getTwoLetterIsoCode() === $locale) {
+                        $language = $siteLanguage;
+                        break;
+                    }
                 }
             }
         }
