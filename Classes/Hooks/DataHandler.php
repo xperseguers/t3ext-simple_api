@@ -25,6 +25,15 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 class DataHandler
 {
     /**
+     * Cache tags collected while the DataHandler is processing records. They are flushed
+     * once at the end, as flushing is not free (even when nothing matches) and a single
+     * save may involve a large number of records.
+     *
+     * @var array<string, true>
+     */
+    protected static array $pendingCacheTags = [];
+
+    /**
      * Hooks into \TYPO3\CMS\Core\DataHandling\DataHandler after records have been saved to the database.
      *
      * @param string $operation
@@ -56,10 +65,17 @@ class DataHandler
                 break;
         }
 
-        if (!empty($cacheTags)) {
-            $cache = GeneralUtility::makeInstance(CacheManager::class)->getCache('simple_api');
-            $cache->flushByTags($cacheTags);
-        }
+        $this->collectCacheTags($cacheTags);
+    }
+
+    /**
+     * Hooks into \TYPO3\CMS\Core\DataHandling\DataHandler after all records of the datamap have been processed.
+     *
+     * @param \TYPO3\CMS\Core\DataHandling\DataHandler $pObj
+     */
+    public function processDatamap_afterAllOperations(\TYPO3\CMS\Core\DataHandling\DataHandler $pObj): void
+    {
+        $this->flushCollectedCacheTags();
     }
 
     /**
@@ -80,6 +96,38 @@ class DataHandler
         if ($record !== null) {
             $cacheTags[] = 'pages%' . $record['pid'];
         }
+
+        $this->collectCacheTags($cacheTags);
+    }
+
+    /**
+     * Hooks into \TYPO3\CMS\Core\DataHandling\DataHandler after the whole cmdmap has been processed.
+     *
+     * @param \TYPO3\CMS\Core\DataHandling\DataHandler $pObj
+     */
+    public function processCmdmap_afterFinish(\TYPO3\CMS\Core\DataHandling\DataHandler $pObj): void
+    {
+        $this->flushCollectedCacheTags();
+    }
+
+    /**
+     * @param string[] $cacheTags
+     */
+    protected function collectCacheTags(array $cacheTags): void
+    {
+        foreach ($cacheTags as $cacheTag) {
+            static::$pendingCacheTags[$cacheTag] = true;
+        }
+    }
+
+    protected function flushCollectedCacheTags(): void
+    {
+        if (static::$pendingCacheTags === []) {
+            return;
+        }
+
+        $cacheTags = array_map('strval', array_keys(static::$pendingCacheTags));
+        static::$pendingCacheTags = [];
 
         $cache = GeneralUtility::makeInstance(CacheManager::class)->getCache('simple_api');
         $cache->flushByTags($cacheTags);
