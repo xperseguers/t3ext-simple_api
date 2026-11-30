@@ -22,6 +22,7 @@ use Causal\SimpleApi\Exception;
 use Causal\SimpleApi\Exception\AbstractException;
 use Causal\SimpleApi\Exception\JsonMessageException;
 use Causal\SimpleApi\Service\HandlerService;
+use Causal\SimpleApi\TypoScript\FrontendTypoScriptBuilder;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -180,6 +181,9 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
             throw new Exception\MethodNotAllowedException('This request does not support HTTP method ' . $request->getMethod(), 1646921278);
         }
 
+        // Needs to be done first as authentication and listeners of InitializeParametersEvent may use Extbase
+        $this->initializeTSFE($request);
+
         $parameters = $this->initializeParameters($request, $apiHandler, $maxAge);
 
         // If access is restricted and the user is either not authenticated or is a demo user, then access is forbidden
@@ -189,8 +193,6 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $this->logger->notice('Access denied');
             throw new Exception\ForbiddenException('Access to this API is restricted to authenticated users.', 1646923305);
         }
-
-        $this->initializeTSFE($request);
 
         // Invoke the API handler
         [$route, $subroute] = $this->decodeRouteAndSubroute($request, $apiHandler);
@@ -327,39 +329,57 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
             }
         }
 
-        $pageArgument = GeneralUtility::makeInstance(PageArguments::class, $site->getRootPageId(), '0', []);
-        $GLOBALS['TSFE'] = $typoScriptFrontendController = GeneralUtility::makeInstance(
-            TypoScriptFrontendController::class,
-            new Context(),
-            $site,
-            $language,
-            $pageArgument,
-            new FrontendUserAuthentication()
-        );
+        if ($typo3Version >= 13) {
+            // TSFE has no constructor arguments anymore and TemplateService is gone. Provide the TypoScript
+            // of the site root as request attribute instead (this middleware runs before pages are resolved).
+            $GLOBALS['TSFE'] = GeneralUtility::makeInstance(TypoScriptFrontendController::class);
+            $request = $request->withAttribute('language', $language);
+            $request = $request->withAttribute(
+                'frontend.typoscript',
+                GeneralUtility::makeInstance(FrontendTypoScriptBuilder::class)->build($request)
+            );
+            // Needed by Extbase's TranslationViewHelper and LocalizationUtility:
+            $GLOBALS['TYPO3_REQUEST'] = $request;
+            $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
+                ->getConnectionForTable('pages')
+                ->select(['*'], 'pages', ['uid' => $site->getRootPageId()])
+                ->fetchAssociative();
+            Locales::setSystemLocaleFromSiteLanguage($language);
+        } else {
+            $pageArgument = GeneralUtility::makeInstance(PageArguments::class, $site->getRootPageId(), '0', []);
+            $GLOBALS['TSFE'] = $typoScriptFrontendController = GeneralUtility::makeInstance(
+                TypoScriptFrontendController::class,
+                new Context(),
+                $site,
+                $language,
+                $pageArgument,
+                new FrontendUserAuthentication()
+            );
 
-        $context = $typoScriptFrontendController->getContext();
-        $typoScriptFrontendController->sys_page = GeneralUtility::makeInstance(PageRepository::class, $context);
-        $typoScriptFrontendController->tmpl = GeneralUtility::makeInstance(TemplateService::class, $context);
-        // Ensure FileReference and other mapping from Extbase are taken into account
-        $typoScriptFrontendController->tmpl->setProcessExtensionStatics(true);
-        $typoScriptFrontendController->tmpl->start([]);
+            $context = $typoScriptFrontendController->getContext();
+            $typoScriptFrontendController->sys_page = GeneralUtility::makeInstance(PageRepository::class, $context);
+            $typoScriptFrontendController->tmpl = GeneralUtility::makeInstance(TemplateService::class, $context);
+            // Ensure FileReference and other mapping from Extbase are taken into account
+            $typoScriptFrontendController->tmpl->setProcessExtensionStatics(true);
+            $typoScriptFrontendController->tmpl->start([]);
 
-        // Needed by Extbase's TranslationViewHelper and LocalizationUtility:
-        $GLOBALS['TYPO3_REQUEST'] = $request->withAttribute('language', $language);
-        $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
-            ->getConnectionForTable('pages')
-            ->select(
-                ['*'],
-                'pages',
-                [
-                    'uid' => $site->getRootPageId(),
-                ]
-            )
-            ->fetchAssociative();
-        $reflectionMethod = new \ReflectionMethod(TypoScriptFrontendController::class, 'settingLanguage');
-        $reflectionMethod->setAccessible(true);
-        $reflectionMethod->invoke($typoScriptFrontendController, $request);
-        Locales::setSystemLocaleFromSiteLanguage($language);
+            // Needed by Extbase's TranslationViewHelper and LocalizationUtility:
+            $GLOBALS['TYPO3_REQUEST'] = $request->withAttribute('language', $language);
+            $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
+                ->getConnectionForTable('pages')
+                ->select(
+                    ['*'],
+                    'pages',
+                    [
+                        'uid' => $site->getRootPageId(),
+                    ]
+                )
+                ->fetchAssociative();
+            $reflectionMethod = new \ReflectionMethod(TypoScriptFrontendController::class, 'settingLanguage');
+            $reflectionMethod->setAccessible(true);
+            $reflectionMethod->invoke($typoScriptFrontendController, $request);
+            Locales::setSystemLocaleFromSiteLanguage($language);
+        }
 
         $languageAspect = new LanguageAspect(
             id: $language->getLanguageId(),
