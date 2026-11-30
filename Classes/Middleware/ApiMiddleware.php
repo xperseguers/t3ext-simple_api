@@ -340,6 +340,8 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
             );
             // Needed by Extbase's TranslationViewHelper and LocalizationUtility:
             $GLOBALS['TYPO3_REQUEST'] = $request;
+            // Needed by TSFE->sL()
+            $GLOBALS['TSFE']->initializeLanguageService($request);
             $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
                 ->getConnectionForTable('pages')
                 ->select(['*'], 'pages', ['uid' => $site->getRootPageId()])
