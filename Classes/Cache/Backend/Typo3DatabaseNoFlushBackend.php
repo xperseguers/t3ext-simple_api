@@ -22,7 +22,7 @@ use TYPO3\CMS\Core\Cache\Backend\Typo3DatabaseBackend;
  */
 class Typo3DatabaseNoFlushBackend extends Typo3DatabaseBackend
 {
-    public function flush()
+    public function flush(): void
     {
         // We do not want the whole cache tables to be actually flushed!
     }
