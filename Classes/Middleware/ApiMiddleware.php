@@ -110,7 +110,7 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
                 } catch (AbstractException $e) {
                     $ret = $this->getXmlResponse($e->getMessage(), $e::HTTP_STATUS_CODE, $e->getCode());
                 } catch (\Exception $e) {
-                    $ret = $this->getXmlResponse($e->getMessage(), 500, $e->getCode());
+                    $ret = $this->getInternalErrorResponse($e);
                 }
 
                 // CORS
@@ -229,7 +229,7 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
      */
     protected function initializeParameters(ServerRequestInterface $request, array $apiHandler, int &$maxAge = 0): array
     {
-        $parameters = $request->getQueryParams();
+        $parameters = $this->removeReservedParameters($request->getQueryParams());
 
         if (in_array($request->getMethod(), ['POST', 'PUT'], true)) {
             /**
@@ -241,7 +241,7 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
             if ($apiHandler['contentType'] ?? '' === 'application/json') {
                 $data = json_decode((string)$body, true);
                 if (is_array($data)) {
-                    $parameters = array_merge($parameters, $data);
+                    $parameters = array_merge($parameters, $this->removeReservedParameters($data));
                 }
             } else {
                 $parameters = (array)$body;
@@ -294,6 +294,32 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
         $eventDispatcher->dispatch($event);
 
         return $event->getParameters();
+    }
+
+    /**
+     * Removes the parameters whose name starts with an underscore from the parameters sent by the client.
+     * This prefix is reserved for the values set by this middleware, the authentication handler and the
+     * event listeners, which API handlers are thus allowed to trust.
+     */
+    protected function removeReservedParameters(array $parameters): array
+    {
+        return array_filter(
+            $parameters,
+            static fn(int|string $name): bool => !str_starts_with((string)$name, '_'),
+            ARRAY_FILTER_USE_KEY
+        );
+    }
+
+    /**
+     * Logs an unexpected error. Its message may reveal internals (database, file system, ...), thus
+     * it is only returned to the client in the Development context.
+     */
+    protected function getInternalErrorResponse(\Exception $e): ResponseInterface
+    {
+        $this->logger->error($e->getMessage(), ['exception' => $e]);
+        $message = Environment::getContext()->isDevelopment() ? $e->getMessage() : 'Internal server error.';
+
+        return $this->getXmlResponse($message, 500, (int)$e->getCode());
     }
 
     /**
