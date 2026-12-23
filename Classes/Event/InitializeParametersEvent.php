@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /*
@@ -15,8 +16,6 @@ declare(strict_types=1);
  */
 
 namespace Causal\SimpleApi\Event;
-
-use phpDocumentor\Reflection\Types\Mixed_;
 
 class InitializeParametersEvent
 {

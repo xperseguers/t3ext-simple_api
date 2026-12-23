@@ -1,4 +1,5 @@
 <?php
+
 /*
  * This file is part of the TYPO3 CMS project.
  *
@@ -24,7 +25,6 @@ namespace Causal\SimpleApi\ViewHelpers\Html;
  */
 class AnchorViewHelper extends \TYPO3Fluid\Fluid\Core\ViewHelper\AbstractViewHelper
 {
-
     /**
      * Arguments initialization.
      */

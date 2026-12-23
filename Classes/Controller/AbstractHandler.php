@@ -1,4 +1,5 @@
 <?php
+
 /*
  * This file is part of the TYPO3 CMS project.
  *
@@ -150,10 +151,10 @@ abstract class AbstractHandler
     {
         $simpleTagsAllowed = [
             '<strong>' => '__STRONG__', '</strong>' => '__/STRONG__',
-            '<em>' => '__EM__',         '</em>' => '__/EM__',
-            '<b>' => '__B__',           '</b>' => '__/B__',
-            '<i>' => '__I__',           '</i>' => '__/I__',
-            '<code>' => '__CODE__',     '</code>' => '__/CODE__',
+            '<em>' => '__EM__', '</em>' => '__/EM__',
+            '<b>' => '__B__', '</b>' => '__/B__',
+            '<i>' => '__I__', '</i>' => '__/I__',
+            '<code>' => '__CODE__', '</code>' => '__/CODE__',
         ];
 
         $out = '<dl class="dl-horizontal">';

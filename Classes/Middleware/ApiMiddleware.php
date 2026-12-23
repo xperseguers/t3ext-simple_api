@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /*
@@ -53,8 +54,6 @@ use TYPO3\CMS\Fluid\Core\Rendering\RenderingContextFactory;
 use TYPO3\CMS\Fluid\View\TemplateView;
 use TYPO3\CMS\Frontend\Authentication\FrontendUserAuthentication;
 use TYPO3\CMS\Frontend\Controller\TypoScriptFrontendController;
-use function in_array;
-use function strlen;
 
 /**
  * Class ApiMiddleware
@@ -96,10 +95,10 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $requestUri = $request->getUri();
             if (str_starts_with((string)$requestUri, $baseUri)) {
                 $schemeHost = $requestUri->getScheme() . '://' . $requestUri->getAuthority();
-                $apiPrefix = substr($baseUri, strlen($schemeHost));
+                $apiPrefix = substr($baseUri, \strlen($schemeHost));
                 $apiRequest = $request
                     ->withAttribute('site', $this->getSite())
-                    ->withUri($requestUri->withPath(substr($requestUri->getPath(), strlen($apiPrefix))));
+                    ->withUri($requestUri->withPath(substr($requestUri->getPath(), \strlen($apiPrefix))));
 
                 try {
                     $ret = $this->handle($apiRequest, $request);
@@ -231,7 +230,7 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
     {
         $parameters = $this->removeReservedParameters($request->getQueryParams());
 
-        if (in_array($request->getMethod(), ['POST', 'PUT'], true)) {
+        if (\in_array($request->getMethod(), ['POST', 'PUT'], true)) {
             /**
              * $request->getParsedBody() only works for 'PUT', 'PATCH' and 'DELETE'
              * and only for "multipart/form-data" parameters (not "application/json")
@@ -425,12 +424,12 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
     {
         $path = '/' . ltrim($request->getUri()->getPath(), '/');
         if ($apiHandler['hasPattern'] ?? false) {
-            list($baseRoute, ) = explode('/', ltrim($apiHandler['route'], '/'), 2);
+            [$baseRoute] = explode('/', ltrim($apiHandler['route'], '/'), 2);
             $baseRoute = '/' . $baseRoute;
-            $subroute = substr($path, strlen($baseRoute) + 1);
+            $subroute = substr($path, \strlen($baseRoute) + 1);
             $route = $baseRoute;
         } else {
-            $subroute = ltrim((string)substr($path, strlen($apiHandler['route'])), '/');
+            $subroute = ltrim((string)substr($path, \strlen($apiHandler['route'])), '/');
             $route = $apiHandler['route'];
         }
 
@@ -449,7 +448,7 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
             /** @var RenderingContextFactory $renderingContextFactory */
             $renderingContextFactory = GeneralUtility::makeInstance(RenderingContextFactory::class);
             $renderingContext = $renderingContextFactory->create([
-                $privatePath . 'Templates'
+                $privatePath . 'Templates',
             ]);
             $renderingContext->setControllerName('Api');
             $renderingContext->setControllerAction('usage');
@@ -507,7 +506,7 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
 
             // Append pattern-based routes afterwards
             foreach (HandlerService::getAvailableApiPatternHandlers() as $apiHandler) {
-                list($baseRoute, ) = explode('/', ltrim($apiHandler['route'], '/'), 2);
+                [$baseRoute] = explode('/', ltrim($apiHandler['route'], '/'), 2);
                 if ('/' . $baseRoute === $route) {
                     $classHandler = $apiHandler['class'];
                     $additionalDocumentation = $classHandler::getDocumentation($apiHandler['route']);
