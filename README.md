@@ -98,6 +98,12 @@ The registration array supports various keys:
 - **deprecated** [*optional*]: Boolean flag to mark the corresponding route as deprecated in the documentation.
 
 
+### Parameters
+
+Parameters whose name starts with an underscore (e.g., `_authenticated`) are reserved for internal use. Any such
+parameter sent by the client, in the query string or in the body, is removed before invoking your API handler.
+
+
 ### Payload
 
 Following rules apply with the payload you return from your API handler:
@@ -106,6 +112,8 @@ Following rules apply with the payload you return from your API handler:
   another content-type (such as an image), you should do it in your own API handler and `exit()` afterwards.
 - If an exception is thrown, it is catched and encapsulated into a HTTP 500 error. The only exception is if exception
   `\Causal\SimpleApi\Exception\ForbiddenException` is thrown, it will throw a HTTP 403 error instead.
+- The message of an unexpected exception is logged but only returned to the client in the `Development` application
+  context. Use `\Causal\SimpleApi\Exception\JsonMessageException` to send an error message to the client.
 - If no handlers are found, a HTTP 404 error is returned.
 
 
