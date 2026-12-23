@@ -30,7 +30,7 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "Causal\\SimpleApi\\Tests": "Tests/"
+      "Causal\\SimpleApi\\Tests\\": "Tests/"
     }
   },
   "replace": {
@@ -44,5 +44,40 @@
     "typo3/cms": {
       "extension-key": "simple_api"
     }
+  },
+  "require-dev": {
+    "friendsofphp/php-cs-fixer": "~3.95.10",
+    "phpstan/phpstan": "2.4.0",
+    "phpunit/phpunit": "^9.6 || ^10.5 || ^11.2.5 || ^12.5",
+    "typo3/cms-backend": "^11 || ^12 || ^13",
+    "typo3/cms-extbase": "^11 || ^12 || ^13",
+    "typo3/cms-fluid": "^11 || ^12 || ^13",
+    "typo3/cms-frontend": "^11 || ^12 || ^13",
+    "typo3/cms-scheduler": "^11 || ^12 || ^13",
+    "typo3/testing-framework": "^7.1 || ^8.3 || ^9.2"
+  },
+  "scripts": {
+    "cs": [
+      "php-cs-fixer fix -v --dry-run --config .php-cs-fixer.php"
+    ],
+    "csfix": [
+      "php-cs-fixer fix -v --config .php-cs-fixer.php"
+    ],
+    "test": [
+      "phpunit -c Tests/phpunit.xml.dist"
+    ],
+    "test-functional": [
+      "phpunit -c Tests/phpunit-functional.xml.dist"
+    ],
+    "stan": [
+      "phpstan analyse --memory-limit=1G"
+    ]
+  },
+  "config": {
+    "allow-plugins": {
+      "typo3/cms-composer-installers": true,
+      "typo3/class-alias-loader": true
+    },
+    "sort-packages": true
   }
 }
