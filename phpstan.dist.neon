@@ -5,10 +5,8 @@ includes:
     - phpstan-baseline.neon
 
 parameters:
-    phpVersion: 80200
+    phpVersion: 80300
     level: 5
     paths:
         - Classes/
     treatPhpDocTypesAsCertain: false
-    # Some baseline entries only exist for a given TYPO3 version
-    reportUnmatchedIgnoredErrors: false

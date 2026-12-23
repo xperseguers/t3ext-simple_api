@@ -36,23 +36,16 @@ use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\LanguageAspect;
 use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Error\Http\PageNotFoundException;
 use TYPO3\CMS\Core\Http\HtmlResponse;
 use TYPO3\CMS\Core\Http\JsonResponse;
 use TYPO3\CMS\Core\Http\Response;
-use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Localization\Locales;
-use TYPO3\CMS\Core\Routing\PageArguments;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\SiteFinder;
-use TYPO3\CMS\Core\TypoScript\TemplateService;
-use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Extbase\Mvc\Controller\ControllerContext;
 use TYPO3\CMS\Fluid\Core\Rendering\RenderingContextFactory;
 use TYPO3\CMS\Fluid\View\TemplateView;
-use TYPO3\CMS\Frontend\Authentication\FrontendUserAuthentication;
 use TYPO3\CMS\Frontend\Controller\TypoScriptFrontendController;
 
 /**
@@ -195,10 +188,6 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
 
         // Invoke the API handler
         [$route, $subroute] = $this->decodeRouteAndSubroute($request, $apiHandler);
-        if ((new Typo3Version())->getMajorVersion() < 13) {
-            // Cannot hurt (it seems):
-            ExtensionManagementUtility::loadExtTables();
-        }
         $hookObj->initialize();
         $data = $hookObj->handle(
             $route,
@@ -340,8 +329,6 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
      */
     protected function initializeTSFE(ServerRequestInterface $request): void
     {
-        $typo3Version = (new Typo3Version())->getMajorVersion();
-
         /** @var Site $site */
         $site = $request->getAttribute('site');
 
@@ -353,74 +340,29 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
         $language = $site->getDefaultLanguage();
         if (!empty($locale)) {
             foreach ($site->getAllLanguages() as $siteLanguage) {
-                if ($typo3Version >= 12) {
-                    if ($siteLanguage->getLocale()->getLanguageCode() === $locale) {
-                        $language = $siteLanguage;
-                        break;
-                    }
-                } else {
-                    // deprecated branch for TYPO3 v11
-                    if ($siteLanguage->getTwoLetterIsoCode() === $locale) {
-                        $language = $siteLanguage;
-                        break;
-                    }
+                if ($siteLanguage->getLocale()->getLanguageCode() === $locale) {
+                    $language = $siteLanguage;
+                    break;
                 }
             }
         }
 
-        if ($typo3Version >= 13) {
-            // TSFE has no constructor arguments anymore and TemplateService is gone. Provide the TypoScript
-            // of the site root as request attribute instead (this middleware runs before pages are resolved).
-            $GLOBALS['TSFE'] = GeneralUtility::makeInstance(TypoScriptFrontendController::class);
-            $request = $request->withAttribute('language', $language);
-            $request = $request->withAttribute(
-                'frontend.typoscript',
-                GeneralUtility::makeInstance(FrontendTypoScriptBuilder::class)->build($request)
-            );
-            // Needed by Extbase's TranslationViewHelper and LocalizationUtility:
-            $GLOBALS['TYPO3_REQUEST'] = $request;
-            // Needed by TSFE->sL()
-            $GLOBALS['TSFE']->initializeLanguageService($request);
-            $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
-                ->getConnectionForTable('pages')
-                ->select(['*'], 'pages', ['uid' => $site->getRootPageId()])
-                ->fetchAssociative();
-            Locales::setSystemLocaleFromSiteLanguage($language);
-        } else {
-            $pageArgument = GeneralUtility::makeInstance(PageArguments::class, $site->getRootPageId(), '0', []);
-            $GLOBALS['TSFE'] = $typoScriptFrontendController = GeneralUtility::makeInstance(
-                TypoScriptFrontendController::class,
-                new Context(),
-                $site,
-                $language,
-                $pageArgument,
-                new FrontendUserAuthentication()
-            );
-
-            $context = $typoScriptFrontendController->getContext();
-            $typoScriptFrontendController->sys_page = GeneralUtility::makeInstance(PageRepository::class, $context);
-            $typoScriptFrontendController->tmpl = GeneralUtility::makeInstance(TemplateService::class, $context);
-            // Ensure FileReference and other mapping from Extbase are taken into account
-            $typoScriptFrontendController->tmpl->setProcessExtensionStatics(true);
-            $typoScriptFrontendController->tmpl->start([]);
-
-            // Needed by Extbase's TranslationViewHelper and LocalizationUtility:
-            $GLOBALS['TYPO3_REQUEST'] = $request->withAttribute('language', $language);
-            $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
-                ->getConnectionForTable('pages')
-                ->select(
-                    ['*'],
-                    'pages',
-                    [
-                        'uid' => $site->getRootPageId(),
-                    ]
-                )
-                ->fetchAssociative();
-            $reflectionMethod = new \ReflectionMethod(TypoScriptFrontendController::class, 'settingLanguage');
-            $reflectionMethod->setAccessible(true);
-            $reflectionMethod->invoke($typoScriptFrontendController, $request);
-            Locales::setSystemLocaleFromSiteLanguage($language);
-        }
+        // Provide the TypoScript of the site root as request attribute (this middleware runs before pages are resolved)
+        $GLOBALS['TSFE'] = GeneralUtility::makeInstance(TypoScriptFrontendController::class);
+        $request = $request->withAttribute('language', $language);
+        $request = $request->withAttribute(
+            'frontend.typoscript',
+            GeneralUtility::makeInstance(FrontendTypoScriptBuilder::class)->build($request)
+        );
+        // Needed by Extbase's TranslationViewHelper and LocalizationUtility:
+        $GLOBALS['TYPO3_REQUEST'] = $request;
+        // Needed by TSFE->sL()
+        $GLOBALS['TSFE']->initializeLanguageService($request);
+        $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
+            ->getConnectionForTable('pages')
+            ->select(['*'], 'pages', ['uid' => $site->getRootPageId()])
+            ->fetchAssociative();
+        Locales::setSystemLocaleFromSiteLanguage($language);
 
         $languageAspect = new LanguageAspect(
             id: $language->getLanguageId(),
@@ -457,30 +399,15 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
         // Set the paths to the template resources
         $privatePath = 'EXT:simple_api/Resources/Private/';
 
-        $typo3Version = (new Typo3Version())->getMajorVersion();
-        if ($typo3Version >= 12) {
-            /** @var RenderingContextFactory $renderingContextFactory */
-            $renderingContextFactory = GeneralUtility::makeInstance(RenderingContextFactory::class);
-            $renderingContext = $renderingContextFactory->create([
-                $privatePath . 'Templates',
-            ]);
-            $renderingContext->setControllerName('Api');
-            $renderingContext->setControllerAction('usage');
+        /** @var RenderingContextFactory $renderingContextFactory */
+        $renderingContextFactory = GeneralUtility::makeInstance(RenderingContextFactory::class);
+        $renderingContext = $renderingContextFactory->create([
+            $privatePath . 'Templates',
+        ]);
+        $renderingContext->setControllerName('Api');
+        $renderingContext->setControllerAction('usage');
 
-            $view->setRenderingContext($renderingContext);
-        } else {
-            /** @var ControllerContext $controllerContext */
-            $controllerContext = GeneralUtility::makeInstance(ControllerContext::class);
-            /** @var \TYPO3\CMS\Extbase\Mvc\Request $extbaseRequest */
-            $extbaseRequest = GeneralUtility::makeInstance(\TYPO3\CMS\Extbase\Mvc\Request::class);
-            $extbaseRequest->setControllerExtensionName('simple_api');
-            $extbaseRequest->setControllerName('Api');
-            $extbaseRequest->setControllerActionName('usage');
-            $extbaseRequest->setFormat('html');
-            $controllerContext->setRequest($extbaseRequest);
-
-            $view->setControllerContext($controllerContext);
-        }
+        $view->setRenderingContext($renderingContext);
 
         $view->setLayoutRootPaths([$privatePath . 'Layouts']);
         $view->setTemplateRootPaths([$privatePath . 'Templates']);

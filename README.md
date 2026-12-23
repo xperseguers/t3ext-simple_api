@@ -14,7 +14,7 @@ your own business logic.
 - Support for dynamically generating a documentation of your API
 - Automatic flushing of cache entries when editing records in Backend (use `<table-name>%<uid>` in the list of corresponding tags)
 
-Compatible with TYPO3 v11, v12 and v13.
+Version 3.x is compatible with TYPO3 v13. Use version 2.x for TYPO3 v11 and v12.
 
 API handlers are instantiated with `GeneralUtility::makeInstance()`. To use constructor dependency injection, register
 your handler as a public service in your extension.
@@ -107,20 +107,6 @@ Following rules apply with the payload you return from your API handler:
 
 - Any other exception results in a HTTP 500 error. Its message is logged but only returned to the client in the
   `Development` application context. Use `JsonMessageException` to send an error message to the client.
-
-
-## Known Issues and Workaround
-
-The following only applies to TYPO3 v11; method `includeTCA()` does nothing as of TYPO3 v12.
-
-- Extbase repositories may be used within your API handlers but you need to manually invoke method `includeTCA()` from
-  the base class in order for the Extbase mapping to be available to returned objects. This call should typically be
-  part of the `initialize()` method you can override in your handler and which is called before invoking `handle()`.
-
-  **BEWARE:** If you don't properly include the TCA of your domain model, you may corrupt the Extbase datamap cache by
-  storing incomplete mapping definition into the cache backend for `extbase_datamapfactory_datamap` (e.g., table
-  `cf_extbase_datamapfactory_datamap` with out-of-the-box TYPO3 settings). In such case, you will need to flush that
-  cache manually.
 
 
 ## Installation
