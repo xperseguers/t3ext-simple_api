@@ -325,7 +325,7 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
     }
 
     /**
-     * Initializes $GLOBALS['TSFE'].
+     * Initializes the frontend environment, including $GLOBALS['TSFE'] with TYPO3 v13.
      */
     protected function initializeTSFE(ServerRequestInterface $request): void
     {
@@ -348,7 +348,6 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
         }
 
         // Provide the TypoScript of the site root as request attribute (this middleware runs before pages are resolved)
-        $GLOBALS['TSFE'] = GeneralUtility::makeInstance(TypoScriptFrontendController::class);
         $request = $request->withAttribute('language', $language);
         $request = $request->withAttribute(
             'frontend.typoscript',
@@ -356,12 +355,16 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
         );
         // Needed by Extbase's TranslationViewHelper and LocalizationUtility:
         $GLOBALS['TYPO3_REQUEST'] = $request;
-        // Needed by TSFE->sL()
-        $GLOBALS['TSFE']->initializeLanguageService($request);
-        $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
-            ->getConnectionForTable('pages')
-            ->select(['*'], 'pages', ['uid' => $site->getRootPageId()])
-            ->fetchAssociative();
+        // TypoScriptFrontendController has been removed with TYPO3 v14
+        if (class_exists(TypoScriptFrontendController::class)) {
+            $GLOBALS['TSFE'] = GeneralUtility::makeInstance(TypoScriptFrontendController::class);
+            // Needed by TSFE->sL()
+            $GLOBALS['TSFE']->initializeLanguageService($request);
+            $GLOBALS['TSFE']->page = GeneralUtility::makeInstance(ConnectionPool::class)
+                ->getConnectionForTable('pages')
+                ->select(['*'], 'pages', ['uid' => $site->getRootPageId()])
+                ->fetchAssociative();
+        }
         Locales::setSystemLocaleFromSiteLanguage($language);
 
         $languageAspect = new LanguageAspect(
