@@ -11,40 +11,22 @@ your own business logic.
 - Support for authenticated method calls
 - Support for localized calls (taking the language into account)
 - Support for cached calls and transparent access to the TYPO3 caching framework within your API handler
-- Support for gzip payload if header `HTTP_ACCEPT_ENCODING` is present and contains `gzip`
 - Support for dynamically generating a documentation of your API
 - Automatic flushing of cache entries when editing records in Backend (use `<table-name>%<uid>` in the list of corresponding tags)
 
-In addition, this supports dependency injection for your API handlers, you just need to use `@inject` or methods
-prefixed by `inject`, as well-known when programming with Extbase.
+Compatible with TYPO3 v11, v12 and v13.
 
-
-## Difference with EXT:routing
-
-Unlike [EXT:routing](https://github.com/xperseguers/t3ext-routing), this extension does not force you to map Extbase
-controller/actions to route segments but instead basically lets you register a "segment" (typically the first one) and
-then will simply route the whole request to a `handle()` method within your controller.
+API handlers are instantiated with `GeneralUtility::makeInstance()`. To use constructor dependency injection, register
+your handler as a public service in your extension.
 
 
 ## Registration of handlers
 
-First of all you should add a dependency within your `ext_emconf.php` configuration file, either as a real constraint,
-or as a suggestion, depending on what you prefer:
+First of all you should add a dependency to your `composer.json` (and `ext_emconf.php`), either as a requirement or as a
+suggestion, depending on what you prefer:
 
 ```
-$EM_CONF[$_EXTKEY] = [
-    // snip
-    'constraints' => [
-        'depends' => [
-            'php' => '5.5.0-7.1.99',
-            'typo3' => '7.6.0-8.99.99',
-        ],
-        'conflicts' => [],
-        'suggests' => [
-            'simple_api' => '',
-        ],
-    ],
-];
+composer require causal/simple_api
 ```
 
 Then, within `ext_localconf.php`:
@@ -80,7 +62,7 @@ The registration array supports various keys:
   before invoking your handler.
 
 - **methods** [*optional*]: The comma-separated list of HTTP methods accepted by the handler (e.g., "POST"). Defaults to
-  no restrictions.
+  `GET`.
 
 - **restricted** [*optional*]: Whether the API call expects an authenticated call (using `HTTP_X_AUTHORIZATION` header).
   If restricting access to part of your API, you **must** register a route with name `/authenticate` which will get the
@@ -93,7 +75,7 @@ The registration array supports various keys:
     `_demo`.
 
   **Hint:** If `HTTP_X_AUTHORIZATION` header is present, the authentication will take place and your handler will be
-  invoked regardless of the outcome of the call, if you did not explicitely marked your handler as "restricted".
+  invoked regardless of the outcome of the call, if you did not explicitly marked your handler as "restricted".
 
 - **deprecated** [*optional*]: Boolean flag to mark the corresponding route as deprecated in the documentation.
 
@@ -110,14 +92,25 @@ Following rules apply with the payload you return from your API handler:
 
 - Payload is expected to be an array and will be returned as content-type `application/json`. If you want to return
   another content-type (such as an image), you should do it in your own API handler and `exit()` afterwards.
-- If an exception is thrown, it is catched and encapsulated into a HTTP 500 error. The only exception is if exception
-  `\Causal\SimpleApi\Exception\ForbiddenException` is thrown, it will throw a HTTP 403 error instead.
-- The message of an unexpected exception is logged but only returned to the client in the `Development` application
-  context. Use `\Causal\SimpleApi\Exception\JsonMessageException` to send an error message to the client.
-- If no handlers are found, a HTTP 404 error is returned.
+- Responses to anonymous requests may be cached by the client for one day (`Cache-Control: max-age=86400`), responses
+  to authenticated requests may not.
+- If your handler returns `null` or if no handler is found, a HTTP 404 error is returned.
+- Following exceptions from namespace `\Causal\SimpleApi\Exception` may be thrown:
+
+  | Exception                  | HTTP status | Response |
+  |----------------------------|-------------|----------|
+  | `JsonMessageException`     | 400         | JSON     |
+  | `ForbiddenException`       | 403         | XML      |
+  | `MethodNotAllowedException`| 405         | XML      |
+  | `UpgradeRequiredException` | 426         | XML      |
+
+- Any other exception results in a HTTP 500 error. Its message is logged but only returned to the client in the
+  `Development` application context. Use `JsonMessageException` to send an error message to the client.
 
 
 ## Known Issues and Workaround
+
+The following only applies to TYPO3 v11; method `includeTCA()` does nothing as of TYPO3 v12.
 
 - Extbase repositories may be used within your API handlers but you need to manually invoke method `includeTCA()` from
   the base class in order for the Extbase mapping to be available to returned objects. This call should typically be
@@ -131,36 +124,28 @@ Following rules apply with the payload you return from your API handler:
 
 ## Installation
 
-1. Clone this repository into `typo3conf/ext/simple_api`:
-
-   ```
-   cd /path/to/typo3conf/ext/
-   git clone https://github.com/xperseguers/t3ext-simple_api.git simple_api
-   ```
-
-   Alternatively, you may load it via composer:
+1. Install the extension:
 
    ```
    composer require causal/simple_api
    ```
 
-2. Go to Extension Manager and activate extension ``simple_api``
+2. Create a site configuration dedicated to your API, e.g., `config/sites/api/config.yaml`, whose `base` is the URL
+   prefix of your API (e.g., `https://www.example.com/api/`).
 
-3. Add a rewrite rule to your `.htaccess`. E.g.,
+3. In the extension configuration, set `siteIdentifier` to the identifier of that site (`api` in this example).
 
-   ```
-   RewriteRule ^api/(.*)$ /index.php?eID=simple_api&route=$1 [QSA,L]
-   ```
+Every request whose URL starts with the base of this site is then handled by this extension, no rewrite rule is needed.
+Calling the base URL itself shows the documentation of your API.
 
-   or, if you are using Nginx:
+Optional settings of the extension configuration:
 
-   ```
-   rewrite ^/api/(.*)$ /index.php?eID=simple_api&route=$1 last;
-   ```
-
-   This will have the effect of using this extension for handling requests starting with `api/`.
+- `apiTitle`: title of the documentation pages
+- `cors.allowOrigins`: comma-separated list of origins allowed for Cross-Origin Resource Sharing, or `*`
+- `documentationRedirect`: URL to redirect to instead of showing the built-in documentation
 
 
-**Hint:** If you need to support localization (`&L=<some-language-uid>`), then you should change the suggesting routing
-above to include the root page uid of your website (`&id=<some-uid>`). This is needed because localization mode and
-default language may differ in complex environments and thus cannot be inferred.
+## Localization
+
+Add the query parameter `locale` to your request (e.g., `?locale=fr`) to use the corresponding language of the site.
+The default language of the site is used otherwise.
