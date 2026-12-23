@@ -40,7 +40,7 @@
     "branch-alias": {
       "dev-master": "3.0.x-dev",
       "dev-TYPO3v12": "2.0.x-dev",
-      "dev-feature/TYPO3v10-v11": "1.2.x-dev"
+      "dev-TYPO3v10-v11": "1.2.x-dev"
     },
     "typo3/cms": {
       "extension-key": "simple_api",
