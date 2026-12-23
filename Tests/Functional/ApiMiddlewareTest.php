@@ -25,6 +25,7 @@ final class ApiMiddlewareTest extends FunctionalTestCase
                 'apiHandlers' => [
                     ['route' => '/echo', 'class' => EchoHandler::class],
                     ['route' => '/secret', 'class' => EchoHandler::class, 'restricted' => true],
+                    ['route' => '/demo-documentation', 'class' => EchoHandler::class],
                 ],
             ],
         ],
@@ -76,5 +77,29 @@ final class ApiMiddlewareTest extends FunctionalTestCase
         $response = $this->executeFrontendSubRequest(new InternalRequest('http://localhost/api/secret'));
 
         self::assertSame(403, $response->getStatusCode());
+    }
+
+    public function testRootShowsTheListOfRoutes(): void
+    {
+        $response = $this->executeFrontendSubRequest(new InternalRequest('http://localhost/api/'));
+        $body = (string)$response->getBody();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('The following routes are registered:', $body);
+        self::assertStringContainsString('>/echo</a>', $body);
+    }
+
+    public function testDocumentationOfARouteIsRendered(): void
+    {
+        $response = $this->executeFrontendSubRequest(
+            (new InternalRequest('http://localhost/api/'))->withQueryParameter('op', '/demo-documentation')
+        );
+        $body = (string)$response->getBody();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('<h2>/demo-documentation</h2>', $body);
+        // Rendered by partial "Method" and the view helpers of this extension
+        self::assertStringContainsString('id="demo-documentation"', $body);
+        self::assertStringContainsString('This request returns a list of objects.', $body);
     }
 }
