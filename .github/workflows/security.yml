@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        typo3-versions: ['^13']
+        typo3-versions: ['^13', '^14']
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

@@ -14,7 +14,7 @@ your own business logic.
 - Support for dynamically generating a documentation of your API
 - Automatic flushing of cache entries when editing records in Backend (use `<table-name>%<uid>` in the list of corresponding tags)
 
-Version 3.x is compatible with TYPO3 v13. Use version 2.x for TYPO3 v11 and v12.
+Version 3.x is compatible with TYPO3 v13 and v14. Use version 2.x for TYPO3 v11 and v12.
 
 API handlers are instantiated with `GeneralUtility::makeInstance()`. To use constructor dependency injection, register
 your handler as a public service in your extension.
