@@ -20,8 +20,8 @@
   ],
   "license": "GPL-2.0-or-later",
   "require": {
-    "php": ">= 8.2.0, <= 8.5.99",
-    "typo3/cms-core": "^11 || ^12 || ^13"
+    "php": ">= 8.3.0, <= 8.6.99",
+    "typo3/cms-core": "^13.4"
   },
   "autoload": {
     "psr-4": {
@@ -38,23 +38,28 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-master": "2.0.x-dev",
+      "dev-master": "3.0.x-dev",
+      "dev-TYPO3v12": "2.0.x-dev",
       "dev-feature/TYPO3v10-v11": "1.2.x-dev"
     },
     "typo3/cms": {
-      "extension-key": "simple_api"
+      "extension-key": "simple_api",
+      "version": "3.0.0-dev",
+      "Package": {
+        "providesPackages": {}
+      }
     }
   },
   "require-dev": {
     "friendsofphp/php-cs-fixer": "~3.95.10",
     "phpstan/phpstan": "2.4.0",
-    "phpunit/phpunit": "^9.6 || ^10.5 || ^11.2.5 || ^12.5",
-    "typo3/cms-backend": "^11 || ^12 || ^13",
-    "typo3/cms-extbase": "^11 || ^12 || ^13",
-    "typo3/cms-fluid": "^11 || ^12 || ^13",
-    "typo3/cms-frontend": "^11 || ^12 || ^13",
-    "typo3/cms-scheduler": "^11 || ^12 || ^13",
-    "typo3/testing-framework": "^7.1 || ^8.3 || ^9.2"
+    "phpunit/phpunit": "^11.2.5 || ^12.5",
+    "typo3/cms-backend": "^13.4",
+    "typo3/cms-extbase": "^13.4",
+    "typo3/cms-fluid": "^13.4",
+    "typo3/cms-frontend": "^13.4",
+    "typo3/cms-scheduler": "^13.4",
+    "typo3/testing-framework": "^9.2"
   },
   "scripts": {
     "cs": [
