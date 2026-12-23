@@ -15,7 +15,7 @@ use TYPO3\CMS\Core\Utility\RootlineUtility;
 
 /**
  * Builds the TypoScript of the root page of a site for requests being handled before
- * the page is resolved (e.g., AJAX middlewares). TYPO3 v13+ only.
+ * the page is resolved (e.g., AJAX middlewares).
  */
 class FrontendTypoScriptBuilder
 {
