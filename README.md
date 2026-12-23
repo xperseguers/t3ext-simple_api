@@ -58,8 +58,9 @@ The registration array supports various keys:
 
 - **class** [*mandatory*]: The class handling requests to the corresponding route.
 
-- **contentType** [*optional*]: Content type of the payload accepted by a POST request, will decode it automatically
-  before invoking your handler.
+- **contentType** [*optional*]: Content type of the payload accepted by a POST or PUT request. A payload of type
+  `application/json` is decoded and merged into the parameters before invoking your handler. With any other content
+  type, your handler has to read the payload from `php://input`.
 
 - **methods** [*optional*]: The comma-separated list of HTTP methods accepted by the handler (e.g., "POST"). Defaults to
   `GET`.

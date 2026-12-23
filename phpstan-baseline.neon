@@ -113,9 +113,3 @@ parameters:
 			identifier: class.notFound
 			count: 1
 			path: Classes/Middleware/ApiMiddleware.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between '''' and ''application/json'' will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: Classes/Middleware/ApiMiddleware.php

@@ -236,15 +236,8 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
              * and only for "multipart/form-data" parameters (not "application/json")
              * @see \TYPO3\CMS\Core\Http\ServerRequestFactory::fromGlobals()
              */
-            $body = file_get_contents('php://input');
-            if ($apiHandler['contentType'] ?? '' === 'application/json') {
-                $data = json_decode((string)$body, true);
-                if (is_array($data)) {
-                    $parameters = array_merge($parameters, $this->removeReservedParameters($data));
-                }
-            } else {
-                $parameters = (array)$body;
-            }
+            $body = (string)file_get_contents('php://input');
+            $parameters = $this->addBodyParameters($parameters, $body, $apiHandler);
         }
 
         $parameters['_request'] = $request;
@@ -293,6 +286,27 @@ class ApiMiddleware implements MiddlewareInterface, LoggerAwareInterface
         $eventDispatcher->dispatch($event);
 
         return $event->getParameters();
+    }
+
+    /**
+     * Adds the parameters found in the body of the request. A handler declaring a content type other than JSON
+     * (e.g., "image/jpeg") has to read the body by itself and keeps the parameters of the query string.
+     */
+    protected function addBodyParameters(array $parameters, string $body, array $apiHandler): array
+    {
+        $contentType = $apiHandler['contentType'] ?? '';
+        if ($contentType === '') {
+            return (array)$body;
+        }
+
+        if ($contentType === 'application/json') {
+            $data = json_decode($body, true);
+            if (is_array($data)) {
+                $parameters = array_merge($parameters, $this->removeReservedParameters($data));
+            }
+        }
+
+        return $parameters;
     }
 
     /**
